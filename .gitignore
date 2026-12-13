@@ -1,0 +1,18 @@
+# .NET build artifacts
+bin/
+obj/
+dist/
+*.user
+*.suo
+*.cache
+.vs/
+
+# macOS compiled agent artifacts
+mac-agent/MacVNCServer.app/
+mac-agent/macvnc-server
+mac-agent/macvnc-wake
+
+# OS clutter
+.DS_Store
+Thumbs.db
+Desktop.ini

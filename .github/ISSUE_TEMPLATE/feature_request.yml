@@ -1,0 +1,26 @@
+name: "Feature Request / Suggestion"
+description: "Suggest a new feature or improvement for MacVNC (EN / FR)"
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in **English or French**.
+        Vous pouvez rédiger en **français ou en anglais**.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Use Case / Besoin"
+      description: "Describe the problem or workflow you would like to improve."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Proposed Solution / Solution envisagée"
+      description: "How would you like this feature to work?"
+    validations:
+      required: false

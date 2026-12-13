@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Rfb\RfbCrypto.cs" Link="Rfb\RfbCrypto.cs" />
+    <Compile Include="..\..\Rfb\RfbDecoders.cs" Link="Rfb\RfbDecoders.cs" />
+    <Compile Include="..\..\Rfb\RfbClient.cs" Link="Rfb\RfbClient.cs" />
+    <Compile Include="..\..\Platform\Win32Native.cs" Link="Platform\Win32Native.cs" />
+    <Compile Include="..\..\Platform\MacKeyMapper.cs" Link="Platform\MacKeyMapper.cs" />
+    <Compile Include="..\..\Platform\ConfigStore.cs" Link="Platform\ConfigStore.cs" />
+    <Compile Include="..\..\Platform\AppUpdater.cs" Link="Platform\AppUpdater.cs" />
+    <Compile Include="..\..\ViewportMapper.cs" Link="ViewportMapper.cs" />
+    <Compile Include="..\..\Turbo\D3D11VideoPresenter.cs" Link="Turbo\D3D11VideoPresenter.cs" />
+    <Compile Include="..\..\Turbo\H264SpsPatcher.cs" Link="Turbo\H264SpsPatcher.cs" />
+    <Compile Include="..\..\Turbo\MfH264Decoder.cs" Link="Turbo\MfH264Decoder.cs" />
+    <Compile Include="..\..\Turbo\TurboClient.cs" Link="Turbo\TurboClient.cs" />
+  </ItemGroup>
+
+</Project>

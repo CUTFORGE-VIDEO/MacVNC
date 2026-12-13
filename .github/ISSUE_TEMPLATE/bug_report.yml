@@ -1,0 +1,70 @@
+name: "Bug Report / Signaler un bug"
+description: "Report a bug or unexpected behavior in MacVNC (EN / FR)"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! You can write in **English or French**.
+        Merci pour votre signalement ! Vous pouvez rédiger en **français ou en anglais**.
+
+  - type: input
+    id: version
+    attributes:
+      label: "MacVNC Version"
+      description: "Shown in the top-left corner of the Windows client (e.g. v2.1.0)"
+      placeholder: "v2.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Connection Mode / Mode de connexion"
+      options:
+        - "Turbo Mode (H.264 GPU 60-120 FPS - port 5950)"
+        - "Standard VNC / Apple ARD (port 5900)"
+        - "Both / Les deux"
+        - "Build / Installation issue"
+    validations:
+      required: true
+
+  - type: input
+    id: windows_env
+    attributes:
+      label: "Windows Client Environment"
+      description: "Windows version, GPU model, monitor refresh rate & resolution"
+      placeholder: "Windows 11 24H2, RTX 4090, 4K 240 Hz"
+    validations:
+      required: true
+
+  - type: input
+    id: macos_env
+    attributes:
+      label: "macOS Server Environment"
+      description: "macOS version, Mac model (Apple Silicon / Intel), display resolution"
+      placeholder: "macOS 15.x, Mac Studio M2 Max, 5K Retina"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Description & Steps to Reproduce / Description et étapes"
+      description: "What happened, what you expected, and how to reproduce the issue."
+      placeholder: |
+        1. Connect in Turbo Mode with profile ...
+        2. Perform action ...
+        3. Observed behavior: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "macOS Server Logs / Telemetry (optional)"
+      description: "Run `tail -n 50 /tmp/macvnc-server.log` on the Mac, or press `Ctrl+Alt+I` in the client to note FPS/bitrate/decode stats."
+      render: shell
+    validations:
+      required: false

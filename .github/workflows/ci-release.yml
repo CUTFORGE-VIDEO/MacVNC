@@ -1,0 +1,162 @@
+name: Build, Test & Release
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-win:
+    name: Windows 11 Client (.NET 8 + Tests)
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Read Version from MacVNC.csproj
+        id: meta
+        shell: pwsh
+        run: |
+          [xml]$csproj = Get-Content -LiteralPath "MacVNC.csproj"
+          $ver = ($csproj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if (-not $ver) { throw "Missing <Version> in MacVNC.csproj" }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Detected MacVNC version: $ver"
+
+      - name: Run Automated Tests
+        env:
+          CI: "true"
+        run: dotnet run --project tests/MacVNC.Tests/MacVNC.Tests.csproj -c Release
+
+      - name: Publish Single-File Windows Client (win-x64)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $stage = "_stage/win"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          New-Item -ItemType Directory -Path "_artifacts" -Force | Out-Null
+
+          dotnet publish MacVNC.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Copy-Item README.md, README.fr.md, CHANGELOG.md, LICENSE -Destination $stage -Force
+          $zip = "_artifacts/MacVNC-v$ver-win11-x64.zip"
+          Compress-Archive -Path "$stage/*" -DestinationPath $zip -CompressionLevel Optimal
+          Get-Item $zip
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-artifact
+          path: _artifacts/MacVNC-v*.zip
+          retention-days: 7
+
+  build-mac:
+    name: macOS Server (Apple Silicon Swift)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build & Package macOS Server
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER=$(grep -oE '<Version>[^<]+</Version>' MacVNC.csproj | head -n1 | sed -E 's/<\/?Version>//g')
+          mkdir -p _artifacts _stage/MacVNCServer _stage/mac-src
+
+          chmod +x mac-agent/build.sh mac-agent/install-launchagents.sh mac-agent/uninstall-launchagents.sh
+          ./mac-agent/build.sh
+          swiftc -O -framework CoreGraphics -framework Network mac-agent/WakeHelper.swift -o mac-agent/macvnc-wake
+
+          cp -R mac-agent/MacVNCServer.app _stage/MacVNCServer/
+          cp mac-agent/macvnc-wake mac-agent/MacVNCServer.swift mac-agent/WakeHelper.swift mac-agent/build.sh _stage/MacVNCServer/
+          tar -czf "_artifacts/MacVNCServer-v${VER}-macos-arm64.tar.gz" -C _stage MacVNCServer
+
+          cp mac-agent/MacVNCServer.swift mac-agent/WakeHelper.swift mac-agent/build.sh \
+             mac-agent/install-launchagents.sh mac-agent/uninstall-launchagents.sh mac-agent/README.md \
+             _stage/mac-src/
+          (cd _stage/mac-src && zip -r "../../_artifacts/MacVNCServer-v${VER}-macos-src.zip" .)
+          ls -lh _artifacts/
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-artifacts
+          path: _artifacts/MacVNCServer-v*
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release & Update latest.json
+    needs: [build-win, build-mac]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt & Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VER: ${{ needs.build-win.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release_assets
+          sha256sum MacVNC* | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" MacVNC* SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" MacVNC* SHA256SUMS.txt \
+              --title "MacVNC $TAG" \
+              --generate-notes
+          fi
+
+      - name: Update latest.json on master
+        env:
+          TAG: ${{ github.ref_name }}
+          VER: ${{ needs.build-win.outputs.version }}
+        run: |
+          set -euo pipefail
+          WIN_ZIP="MacVNC-v${VER}-win11-x64.zip"
+          WIN_SHA=$(sha256sum "release_assets/${WIN_ZIP}" | awk '{print $1}')
+
+          cat > latest.json << EOF
+          {
+            "version": "${VER}",
+            "build": ${{ github.run_number }},
+            "url": "https://github.com/CUTFORGE-VIDEO/MacVNC/releases/download/${TAG}/${WIN_ZIP}",
+            "sha256": "${WIN_SHA}",
+            "releaseUrl": "https://github.com/CUTFORGE-VIDEO/MacVNC/releases/tag/${TAG}",
+            "notes": "MacVNC ${TAG} — see CHANGELOG.md for details."
+          }
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet latest.json; then
+            git add latest.json
+            git commit -m "Release ${TAG}: update latest.json [skip ci]"
+            git push origin master
+          fi

@@ -1,0 +1,484 @@
+<Window x:Class="MacVNC.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MacVNC — Contrôle Mac 120 FPS (D3D11 GPU)"
+        Icon="Assets/MacVNC.ico"
+        Width="1420"
+        Height="860"
+        MinWidth="880"
+        MinHeight="520"
+        Background="{StaticResource BgDeep}"
+        Foreground="{StaticResource TextPrimary}"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing"
+        Activated="Window_Activated"
+        Deactivated="Window_Deactivated"
+        StateChanged="Window_StateChanged">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="ToolbarRow" Height="40"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- TOP CONTROL BAR -->
+        <Border x:Name="TopToolbar"
+                Grid.Row="0"
+                Background="{StaticResource BgSurface}"
+                BorderBrush="{StaticResource BorderSubtle}"
+                BorderThickness="0,0,0,1"
+                Padding="8,0">
+            <DockPanel LastChildFill="True">
+                <!-- Left: Connection Status & Power -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{StaticResource Danger}" Margin="4,0,7,0"/>
+                    <TextBlock x:Name="StatusLabel"
+                               Text="Déconnecté"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"/>
+                    <Button x:Name="BtnReconnect"
+                            Style="{StaticResource ToolbarButton}"
+                            Content="↻"
+                            ToolTip="Rafraîchir l'image ou ouvrir la connexion"
+                            Click="BtnReconnect_Click"/>
+                    <Button x:Name="BtnDisconnect"
+                            Style="{StaticResource ToolbarButton}"
+                            Content="✕"
+                            ToolTip="Déconnecter"
+                            Visibility="Collapsed"
+                            Click="BtnDisconnect_Click"/>
+                    <Button x:Name="BtnSwitchToTurbo"
+                            Style="{StaticResource ToolbarButton}"
+                            Background="#1E3A8A"
+                            BorderBrush="{StaticResource Accent}"
+                            Content="⚡ Passer en Turbo 120 FPS"
+                            ToolTip="Rebasculer instantanément vers le flux GPU 120 FPS après déverrouillage"
+                            Visibility="Collapsed"
+                            Click="BtnSwitchToTurbo_Click"/>
+                </StackPanel>
+
+                <!-- Right: Optional Fixed-Width Telemetry & Actions -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="TelemetryBadge"
+                            Background="{StaticResource BgElevated}"
+                            BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="8,3"
+                            Margin="4,0"
+                            Width="350"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="TelemetryText"
+                                   Text="Prêt"
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="11"
+                                   FontFamily="Consolas, Segoe UI"
+                                   TextTrimming="CharacterEllipsis"
+                                   HorizontalAlignment="Right"/>
+                    </Border>
+                    <Button x:Name="BtnUpdateToolbar"
+                            Style="{StaticResource ToolbarButton}"
+                            Background="#14532D"
+                            BorderBrush="{StaticResource Success}"
+                            Foreground="#BBF7D0"
+                            Content="⬇ MAJ"
+                            ToolTip="Installer la mise à jour disponible en 1 clic (Ctrl+Alt+U)"
+                            Visibility="Collapsed"
+                            Click="BtnUpdate_Click"/>
+                    <Button x:Name="BtnScreenshot"
+                            Style="{StaticResource ToolbarButton}"
+                            Content="📸"
+                            ToolTip="Capture d'écran du Mac → Presse-papiers &amp; PNG (Ctrl+Alt+S)"
+                            Click="BtnScreenshot_Click"/>
+                    <Button x:Name="BtnFullscreen"
+                            Style="{StaticResource ToolbarButton}"
+                            Content="⛶ F11"
+                            ToolTip="Basculer plein écran natif (F11 ou Ctrl+Alt+F)"
+                            Click="BtnFullscreen_Click"/>
+                </StackPanel>
+
+                <!-- Center: Stream Profile / Scaling / Filter / Keyboard / Mac Keys -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- Shown in Turbo H.264 mode: Live Resolution + FPS profile -->
+                    <ComboBox x:Name="CmbTurboProfile"
+                              Style="{StaticResource DarkCombo}"
+                              Width="126"
+                              ToolTip="Résolution et cadence du flux matériel H.264 (changement à chaud)"
+                              SelectionChanged="CmbTurboProfile_SelectionChanged">
+                        <ComboBoxItem Content="⚡ 2.5K · 120 FPS" Tag="0"/>
+                        <ComboBoxItem Content="⚡ 4K · 120 FPS" Tag="1"/>
+                        <ComboBoxItem Content="⚡ 4K · 60 FPS" Tag="2"/>
+                        <ComboBoxItem Content="⚡ 2.5K · 60 FPS" Tag="3"/>
+                        <ComboBoxItem Content="⚡ 1080p · 120 FPS" Tag="4"/>
+                    </ComboBox>
+
+                    <!-- Shown in Classic VNC mode -->
+                    <ComboBox x:Name="CmbEncoding"
+                              Style="{StaticResource DarkCombo}"
+                              Width="112"
+                              Visibility="Collapsed"
+                              ToolTip="Encodage réseau VNC"
+                              SelectionChanged="CmbEncoding_SelectionChanged">
+                        <ComboBoxItem Content="Auto (ZRLE)" Tag="AutoZrle"/>
+                        <ComboBoxItem Content="LAN Rapide" Tag="LanUltraFast"/>
+                        <ComboBoxItem Content="LAN Raw" Tag="LanRaw"/>
+                    </ComboBox>
+
+                    <ComboBox x:Name="CmbScaling"
+                              Style="{StaticResource DarkCombo}"
+                              Width="106"
+                              ToolTip="Mode de gestion de résolution (Ajuster / 1:1 pixel natif / Remplir)"
+                              SelectionChanged="CmbScaling_SelectionChanged">
+                        <ComboBoxItem Content="Ajuster (Ratio)" Tag="Fit"/>
+                        <ComboBoxItem Content="1:1 Natif (Pan)" Tag="Native1To1"/>
+                        <ComboBoxItem Content="Remplir écran" Tag="Fill"/>
+                    </ComboBox>
+
+                    <StackPanel x:Name="ZoomControls" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center" Margin="2,0">
+                        <Button Style="{StaticResource ToolbarButton}" Content="−" Padding="6,2" Click="BtnZoomOut_Click" ToolTip="Zoom arrière (Ctrl+Molette)"/>
+                        <TextBlock x:Name="ZoomLabel" Text="100%" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="3,0"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="+" Padding="6,2" Click="BtnZoomIn_Click" ToolTip="Zoom avant (Ctrl+Molette)"/>
+                    </StackPanel>
+
+                    <Button x:Name="BtnSnapWindow"
+                            Style="{StaticResource ToolbarButton}"
+                            Content="⊞ Adapter"
+                            ToolTip="Adapter la taille de cette fenêtre au ratio exact du Mac"
+                            Click="BtnSnapWindow_Click"/>
+
+                    <ComboBox x:Name="CmbFilter"
+                              Style="{StaticResource DarkCombo}"
+                              Width="96"
+                              Visibility="Collapsed"
+                              ToolTip="Filtre GPU de mise à l'échelle (mode VNC)"
+                              SelectionChanged="CmbFilter_SelectionChanged">
+                        <ComboBoxItem Content="Netteté GPU" Tag="HighQuality"/>
+                        <ComboBoxItem Content="Fluide Linéaire" Tag="Linear"/>
+                        <ComboBoxItem Content="Pixel Brut" Tag="Nearest"/>
+                    </ComboBox>
+
+                    <ComboBox x:Name="CmbModifier"
+                              Style="{StaticResource DarkCombo}"
+                              Width="88"
+                              ToolTip="Touche Windows utilisée comme Command (⌘) sur le Mac"
+                              SelectionChanged="CmbModifier_SelectionChanged">
+                        <ComboBoxItem Content="Win → ⌘" Tag="WinAsCommand"/>
+                        <ComboBoxItem Content="Ctrl → ⌘" Tag="CtrlAsCommand"/>
+                        <ComboBoxItem Content="Alt → ⌘" Tag="AltAsCommand"/>
+                    </ComboBox>
+
+                    <ToggleButton x:Name="TglCapture"
+                                  Style="{StaticResource ToolbarToggle}"
+                                  Content="⌨ Capture"
+                                  IsChecked="True"
+                                  ToolTip="Capture Win / Cmd+Space / Alt+Tab vers le Mac (Ctrl+Alt+G)"
+                                  Checked="TglCapture_Changed"
+                                  Unchecked="TglCapture_Changed"/>
+
+                    <ToggleButton x:Name="TglNaturalScroll"
+                                  Style="{StaticResource ToolbarToggle}"
+                                  Content="⇅ Scroll Mac"
+                                  IsChecked="False"
+                                  ToolTip="Inverser la molette (défilement naturel macOS)"
+                                  Checked="TglNaturalScroll_Changed"
+                                  Unchecked="TglNaturalScroll_Changed"/>
+
+                    <ToggleButton x:Name="TglInstantCursor"
+                                  Style="{StaticResource ToolbarToggle}"
+                                  Content="⌖ Curseur 0ms"
+                                  IsChecked="False"
+                                  ToolTip="Afficher le curseur matériel Windows 240Hz instantané par-dessus le flux"
+                                  Checked="TglInstantCursor_Changed"
+                                  Unchecked="TglInstantCursor_Changed"/>
+
+                    <Button x:Name="BtnMacKeys"
+                            Style="{StaticResource ToolbarButton}"
+                            Content="⌘ Touches ▾"
+                            ToolTip="Envoyer un raccourci Mac ou taper le presse-papiers"
+                            Click="BtnMacKeys_Click">
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="MacKeysMenu">
+                                <MenuItem Header="⌘ + Espace (Spotlight)" Click="MenuCmdSpace_Click"/>
+                                <MenuItem Header="⌘ + Tab (Changer d'app Mac)" Click="MenuCmdTab_Click"/>
+                                <MenuItem Header="⌘ + C (Copier sur Mac)" Click="MenuCmdC_Click"/>
+                                <MenuItem Header="⌘ + V (Coller sur Mac)" Click="MenuCmdV_Click"/>
+                                <MenuItem Header="⌘ + Q (Quitter l'app active)" Click="MenuCmdQ_Click"/>
+                                <MenuItem Header="⌥ + ⌘ + Esc (Forcer à quitter)" Click="MenuForceQuit_Click"/>
+                                <MenuItem Header="⌃ + ⌘ + Q (Verrouiller le Mac)" Click="MenuLockMac_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Envoyer presse-papiers Win → Mac" Click="MenuSendClipboard_Click"/>
+                                <MenuItem Header="Taper le presse-papiers (champs mot de passe)" Click="MenuTypeClipboard_Click"/>
+                                <MenuItem Header="📸 Capture d'écran Mac (Ctrl+Alt+S)" Click="BtnScreenshot_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="MenuShowStats" Header="Afficher les stats FPS/ping (Ctrl+Alt+I)" IsCheckable="True" IsChecked="False" Click="MenuShowStats_Click"/>
+                                <MenuItem x:Name="MenuAdaptiveBitrate" Header="Débit adaptatif anti-congestion" IsCheckable="True" IsChecked="False" Click="MenuAdaptiveBitrate_Click"/>
+                                <MenuItem Header="Rafraîchir l'écran complet (Keyframe)" Click="MenuRefresh_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="MenuCheckUpdate" Header="🔄 Vérifier les mises à jour (Ctrl+Alt+U)" Click="MenuCheckUpdate_Click"/>
+                                <MenuItem Header="🐛 Signaler un bug (GitHub)" Click="MenuReportBug_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- REMOTE DESKTOP VIEWPORT -->
+        <Grid x:Name="ViewportHost"
+              Grid.Row="1"
+              Background="{StaticResource BgDeep}"
+              ClipToBounds="True"
+              Focusable="True"
+              FocusVisualStyle="{x:Null}"
+              SizeChanged="ViewportHost_SizeChanged"
+              MouseMove="ViewportHost_MouseMove"
+              MouseDown="ViewportHost_MouseDown"
+              MouseUp="ViewportHost_MouseUp"
+              MouseWheel="ViewportHost_MouseWheel"
+              MouseLeave="ViewportHost_MouseLeave">
+
+            <!-- Classic VNC / CPU Fallback Canvas -->
+            <Canvas x:Name="ViewportCanvas" ClipToBounds="True" Background="Transparent">
+                <Image x:Name="RemoteImage"
+                       Stretch="Fill"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       RenderOptions.EdgeMode="Aliased"
+                       SnapsToDevicePixels="False"/>
+            </Canvas>
+
+            <!-- Zero-Copy Direct3D11 Flip-Model 240Hz GPU Surface (Turbo mode) -->
+            <Border x:Name="D3D11Container"
+                    Background="Transparent"
+                    Visibility="Collapsed"/>
+
+            <!-- FULLSCREEN TOP-CENTER HOVER TRIGGER (for Classic VNC mode) -->
+            <Border x:Name="FullscreenHotZone"
+                    Height="6"
+                    Width="480"
+                    VerticalAlignment="Top"
+                    HorizontalAlignment="Center"
+                    Background="Transparent"
+                    Visibility="Collapsed"
+                    MouseEnter="FullscreenHotZone_MouseEnter"/>
+
+            <!-- FULLSCREEN FLOATING PILL (Popup floats cleanly over Direct3D11 HWND!) -->
+            <Popup x:Name="FullscreenPillPopup"
+                   PlacementTarget="{Binding ElementName=ViewportHost}"
+                   Placement="Top"
+                   VerticalOffset="46"
+                   AllowsTransparency="True"
+                   StaysOpen="True">
+                <Border x:Name="FullscreenPill"
+                        Padding="10,5"
+                        CornerRadius="10"
+                        Background="#EB151924"
+                        BorderBrush="{StaticResource BorderSubtle}"
+                        BorderThickness="1"
+                        MouseLeave="FullscreenPill_MouseLeave">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.65" Color="#000000"/>
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="FsTelemetryText"
+                                   Text="Mac"
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="11.5"
+                                   FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center"
+                                   Margin="2,0,10,0"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="Ajuster" Click="FsFit_Click"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="1:1" Click="FsNative_Click"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="⌘ Touches" Click="BtnMacKeys_Click"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="Quitter plein écran (F11)" Click="BtnFullscreen_Click"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="✕ Déconnecter" Foreground="#FCA5A5" Click="BtnDisconnect_Click"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- RECONNECTING BANNER (Popup floats cleanly over Direct3D11 HWND!) -->
+            <Popup x:Name="ReconnectPopup"
+                   PlacementTarget="{Binding ElementName=ViewportHost}"
+                   Placement="Bottom"
+                   VerticalOffset="-56"
+                   AllowsTransparency="True"
+                   StaysOpen="True">
+                <Border Padding="14,8"
+                        CornerRadius="8"
+                        Background="#F01D2231"
+                        BorderBrush="{StaticResource Warning}"
+                        BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="ReconnectBannerText"
+                                   Text="Reconnexion automatique en cours…"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,12,0"/>
+                        <Button Style="{StaticResource ToolbarButton}" Content="Annuler" Click="BtnCancelReconnect_Click"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- CONNECTION MODAL OVERLAY -->
+            <Grid x:Name="ConnectOverlay"
+                  Background="#D80A0C12"
+                  Visibility="Visible">
+                <Border Width="455"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Background="{StaticResource BgSurface}"
+                        BorderBrush="{StaticResource BorderSubtle}"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Padding="26,24">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.65" Color="#000000"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Border Width="36" Height="36" CornerRadius="9" Background="#1E3A8A" Margin="0,0,12,0">
+                                <TextBlock Text="⚡" FontSize="19" FontWeight="Bold" Foreground="#93C5FD"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="MacVNC" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
+                                    <Border Background="#1E293B" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="8,2,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="VersionBadgeText" Text="v2.2.0" FontSize="10.5" FontFamily="Consolas, Segoe UI" Foreground="#93C5FD"/>
+                                    </Border>
+                                    <Button x:Name="BtnUpdateOverlay"
+                                            Style="{StaticResource ToolbarButton}"
+                                            Padding="6,1"
+                                            Margin="6,2,0,0"
+                                            FontSize="10.5"
+                                            Foreground="{StaticResource TextMuted}"
+                                            Content="↻ Vérifier MAJ"
+                                            ToolTip="Vérifier ou installer les mises à jour sur GitHub (Ctrl+Alt+U)"
+                                            Click="BtnUpdate_Click"/>
+                                </StackPanel>
+                                <TextBlock Text="Direct3D11 NVDEC 120 FPS (Zero-Copy GPU) + VNC/ARD"
+                                           FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border Height="1" Background="{StaticResource BorderSubtle}" Margin="0,14,0,14"/>
+
+                        <!-- Mode Selector -->
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="BtnModeTurbo"
+                                          Grid.Column="0"
+                                          Style="{StaticResource ToolbarToggle}"
+                                          Padding="10,8"
+                                          FontWeight="SemiBold"
+                                          Content="⚡ Turbo 120 FPS GPU"
+                                          IsChecked="True"
+                                          Click="BtnModeTurbo_Click"/>
+                            <ToggleButton x:Name="BtnModeVnc"
+                                          Grid.Column="2"
+                                          Style="{StaticResource ToolbarToggle}"
+                                          Padding="10,8"
+                                          FontWeight="SemiBold"
+                                          Content="🖥 VNC / ARD natif"
+                                          IsChecked="False"
+                                          Click="BtnModeVnc_Click"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="88"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Adresse IP du Mac (ex. 192.168.1.x)" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,0,0,5"/>
+                                <TextBox x:Name="TxtHost" Style="{StaticResource DarkTextBox}" Text=""/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Port" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,0,0,5"/>
+                                <TextBox x:Name="TxtPort" Style="{StaticResource DarkTextBox}" Text="5950"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="UsernamePanel" Margin="0,0,0,12" Visibility="Collapsed">
+                            <TextBlock Text="Nom d'utilisateur macOS (Auth Apple ARD)" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,0,0,5"/>
+                            <TextBox x:Name="TxtUsername" Style="{StaticResource DarkTextBox}" KeyDown="ConnectField_KeyDown"/>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,0,0,12">
+                            <TextBlock x:Name="LblPassword" Text="Mot de passe Turbo (laisser vide si non défini)" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,0,0,5"/>
+                            <PasswordBox x:Name="TxtPassword" Style="{StaticResource DarkPasswordBox}" KeyDown="ConnectField_KeyDown"/>
+                        </StackPanel>
+
+                        <WrapPanel Margin="0,2,0,14">
+                            <CheckBox x:Name="ChkRemember"
+                                      Content="Mémoriser"
+                                      Foreground="{StaticResource TextMuted}"
+                                      FontSize="12"
+                                      IsChecked="True"
+                                      Margin="0,0,14,4"/>
+                            <CheckBox x:Name="ChkAutoReconnect"
+                                      Content="Reconnexion auto"
+                                      Foreground="{StaticResource TextMuted}"
+                                      FontSize="12"
+                                      IsChecked="True"
+                                      Margin="0,0,14,4"/>
+                            <CheckBox x:Name="ChkAutoConnect"
+                                      Content="Connexion au lancement"
+                                      Foreground="{StaticResource TextMuted}"
+                                      FontSize="12"
+                                      IsChecked="False"
+                                      Margin="0,0,0,4"/>
+                        </WrapPanel>
+
+                        <Border x:Name="ErrorBox"
+                                Background="#3B1219"
+                                BorderBrush="#991B1B"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="10,8"
+                                Margin="0,0,0,14"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="ErrorText"
+                                           Foreground="#FCA5A5"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"/>
+                                <Button x:Name="BtnUnlockViaVnc"
+                                        Style="{StaticResource ToolbarButton}"
+                                        Background="#1E3A8A"
+                                        BorderBrush="{StaticResource Accent}"
+                                        Content="🔓 Déverrouiller le Mac via VNC / ARD"
+                                        Margin="0,8,0,0"
+                                        Padding="10,6"
+                                        Visibility="Collapsed"
+                                        Click="BtnUnlockViaVnc_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Button x:Name="BtnConnect"
+                                Style="{StaticResource PrimaryButton}"
+                                Content="⚡ Connecter en Turbo 120 FPS GPU"
+                                Click="BtnConnect_Click"/>
+
+                        <TextBlock x:Name="ModeHintText"
+                                   Text="Mode Turbo GPU : Apple VideoToolbox H.264 → RTX 4090 NVDEC VRAM → Direct3D11 Flip-Model 240 Hz (sans limite WPF 60 Hz, ~2 ms)."
+                                   Foreground="{StaticResource TextMuted}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
