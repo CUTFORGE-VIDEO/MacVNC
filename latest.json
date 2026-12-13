@@ -1,8 +1,8 @@
 {
   "version": "2.2.0",
-  "build": 4,
+  "build": 6,
   "url": "https://github.com/CUTFORGE-VIDEO/MacVNC/releases/download/v2.2.0/MacVNC-v2.2.0-win11-x64.zip",
-  "sha256": "ae887fd7572d90b0860219f4ba6e845cc0afc9b16f01d5e867a7ee488b67103e",
+  "sha256": "17ea2820e5979012f9b94c0b5c4fbfb53ede71c1fcfa4aa38986e8d71886d426",
   "releaseUrl": "https://github.com/CUTFORGE-VIDEO/MacVNC/releases/tag/v2.2.0",
   "notes": "MacVNC v2.2.0 — see CHANGELOG.md for details."
 }
